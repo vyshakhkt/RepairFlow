@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  WORKSHOP_OWNER
+  ADMIN
+}
+
+enum WorkshopStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum PickupType {
+  HOME
+  EMERGENCY
+}
+
+enum PickupStatus {
+  REQUESTED
+  ACCEPTED
+  TECHNICIAN_ASSIGNED
+  ON_THE_WAY
+  VEHICLE_PICKED_UP
+  REACHED_WORKSHOP
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum RepairStatus {
+  BOOKING_CONFIRMED
+  CHECKED_IN
+  INSPECTION
+  REPAIRING
+  WAITING_FOR_PARTS
+  READY_FOR_PICKUP
+  COMPLETED
+  CANCELLED
+}
+
+enum VehicleType {
+  TWO_WHEELER
+  FOUR_WHEELER
+}
+
+model User {
+  id            String                @id @default(uuid()) @db.Uuid
+  email         String                @unique @db.VarChar(320)
+  passwordHash  String                @map("password_hash")
+  fullName      String                @map("full_name") @db.VarChar(140)
+  phone         String?               @db.VarChar(32)
+  role          UserRole              @default(CUSTOMER)
+  active        Boolean               @default(true)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+  vehicles      Vehicle[]
+  ownedWorkshop Workshop?             @relation("WorkshopOwner")
+  sessions      Session[]
+  appointments  Appointment[]
+  pickups       PickupRequest[]       @relation("PickupCustomer")
+  repairJobs    RepairJob[]
+  statusUpdates RepairStatusHistory[]
+  notifications Notification[]
+
+  @@index([role, active])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+model Workshop {
+  id             String                 @id @default(uuid()) @db.Uuid
+  ownerId        String                 @unique @map("owner_id") @db.Uuid
+  name           String                 @db.VarChar(180)
+  description    String                 @db.Text
+  address        String                 @db.VarChar(300)
+  locality       String                 @db.VarChar(120)
+  latitude       Decimal?               @db.Decimal(9, 6)
+  longitude      Decimal?               @db.Decimal(9, 6)
+  phone          String                 @db.VarChar(32)
+  timezone       String                 @default("Asia/Kolkata") @db.VarChar(64)
+  status         WorkshopStatus         @default(PENDING)
+  active         Boolean                @default(true)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+  owner          User                   @relation("WorkshopOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  services       Service[]
+  workingHours   WorkingHour[]
+  technicians    Technician[]
+  appointments   Appointment[]
+  pickupSettings PickupServiceSettings?
+  pickupAreas    PickupArea[]
+  pickups        PickupRequest[]
+  repairs        RepairJob[]
+
+  @@index([status, active, locality, name])
+  @@map("workshops")
+}
+
+model Vehicle {
+  id                 String          @id @default(uuid()) @db.Uuid
+  customerId         String          @map("customer_id") @db.Uuid
+  type               VehicleType
+  brand              String          @db.VarChar(80)
+  model              String          @db.VarChar(100)
+  registrationNumber String          @map("registration_number") @db.VarChar(32)
+  fuelType           String          @map("fuel_type") @db.VarChar(32)
+  details            String?         @db.Text
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  customer           User            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  appointments       Appointment[]
+  pickups            PickupRequest[]
+  repairs            RepairJob[]
+
+  @@unique([customerId, registrationNumber])
+  @@index([customerId])
+  @@map("vehicles")
+}
+
+model Service {
+  id              String        @id @default(uuid()) @db.Uuid
+  workshopId      String        @map("workshop_id") @db.Uuid
+  name            String        @db.VarChar(120)
+  description     String        @default("") @db.Text
+  price           Decimal?      @db.Decimal(10, 2)
+  currency        String        @default("INR") @db.Char(3)
+  durationMinutes Int           @map("duration_minutes")
+  active          Boolean       @default(true)
+  workshop        Workshop      @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
+
+  @@unique([workshopId, name])
+  @@index([workshopId, active])
+  @@map("services")
+}
+
+model WorkingHour {
+  id                  String   @id @default(uuid()) @db.Uuid
+  workshopId          String   @map("workshop_id") @db.Uuid
+  weekday             Int
+  opensAt             String   @map("opens_at") @db.VarChar(5)
+  closesAt            String   @map("closes_at") @db.VarChar(5)
+  appointmentCapacity Int      @default(1) @map("appointment_capacity")
+  workshop            Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@unique([workshopId, weekday])
+  @@map("working_hours")
+}
+
+model Technician {
+  id            String                   @id @default(uuid()) @db.Uuid
+  workshopId    String                   @map("workshop_id") @db.Uuid
+  name          String                   @db.VarChar(140)
+  phone         String?                  @db.VarChar(32)
+  active        Boolean                  @default(true)
+  pickupCapable Boolean                  @default(false) @map("pickup_capable")
+  workshop      Workshop                 @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  availability  TechnicianAvailability[]
+  pickups       PickupRequest[]
+  repairs       RepairJob[]
+
+  @@index([workshopId, active, pickupCapable])
+  @@map("technicians")
+}
+
+model TechnicianAvailability {
+  id           String     @id @default(uuid()) @db.Uuid
+  technicianId String     @map("technician_id") @db.Uuid
+  startsAt     DateTime   @map("starts_at") @db.Timestamptz
+  endsAt       DateTime   @map("ends_at") @db.Timestamptz
+  available    Boolean    @default(true)
+  technician   Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@index([technicianId, startsAt, endsAt])
+  @@map("technician_availability")
+}
+
+model Appointment {
+  id                String            @id @default(uuid()) @db.Uuid
+  customerId        String            @map("customer_id") @db.Uuid
+  workshopId        String            @map("workshop_id") @db.Uuid
+  vehicleId         String            @map("vehicle_id") @db.Uuid
+  serviceId         String            @map("service_id") @db.Uuid
+  startsAt          DateTime          @map("starts_at") @db.Timestamptz
+  endsAt            DateTime          @map("ends_at") @db.Timestamptz
+  problem           String            @db.Text
+  status            AppointmentStatus @default(PENDING)
+  requestedStartsAt DateTime?         @map("requested_starts_at") @db.Timestamptz
+  requestedEndsAt   DateTime?         @map("requested_ends_at") @db.Timestamptz
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  customer          User              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  workshop          Workshop          @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  vehicle           Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  service           Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  repair            RepairJob?
+
+  @@index([workshopId, startsAt, endsAt, status])
+  @@index([customerId, startsAt])
+  @@map("appointments")
+}
+
+model PickupServiceSettings {
+  id               String   @id @default(uuid()) @db.Uuid
+  workshopId       String   @unique @map("workshop_id") @db.Uuid
+  enabled          Boolean  @default(false)
+  homeEnabled      Boolean  @default(false) @map("home_enabled")
+  emergencyEnabled Boolean  @default(false) @map("emergency_enabled")
+  maxDistanceKm    Decimal  @default(5) @map("max_distance_km") @db.Decimal(7, 2)
+  opensAt          String?  @map("opens_at") @db.VarChar(5)
+  closesAt         String?  @map("closes_at") @db.VarChar(5)
+  workshop         Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@map("pickup_service_settings")
+}
+
+model PickupArea {
+  id         String   @id @default(uuid()) @db.Uuid
+  workshopId String   @map("workshop_id") @db.Uuid
+  locality   String   @db.VarChar(120)
+  workshop   Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@unique([workshopId, locality])
+  @@index([locality])
+  @@map("pickup_areas")
+}
+
+model PickupRequest {
+  id           String       @id @default(uuid()) @db.Uuid
+  customerId   String       @map("customer_id") @db.Uuid
+  workshopId   String       @map("workshop_id") @db.Uuid
+  vehicleId    String       @map("vehicle_id") @db.Uuid
+  technicianId String?      @map("technician_id") @db.Uuid
+  type         PickupType
+  status       PickupStatus @default(REQUESTED)
+  address      String       @db.VarChar(400)
+  locality     String       @db.VarChar(120)
+  latitude     Decimal?     @db.Decimal(9, 6)
+  longitude    Decimal?     @db.Decimal(9, 6)
+  requestedAt  DateTime     @default(now()) @map("requested_at") @db.Timestamptz
+  scheduledAt  DateTime     @map("scheduled_at") @db.Timestamptz
+  note         String?      @db.Text
+  customer     User         @relation("PickupCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  workshop     Workshop     @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  vehicle      Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  technician   Technician?  @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+  repair       RepairJob?
+
+  @@index([customerId, requestedAt])
+  @@index([workshopId, status, scheduledAt])
+  @@index([technicianId, status, scheduledAt])
+  @@map("pickup_requests")
+}
+
+model RepairJob {
+  id              String                @id @default(uuid()) @db.Uuid
+  workshopId      String                @map("workshop_id") @db.Uuid
+  customerId      String                @map("customer_id") @db.Uuid
+  vehicleId       String                @map("vehicle_id") @db.Uuid
+  appointmentId   String?               @unique @map("appointment_id") @db.Uuid
+  pickupRequestId String?               @unique @map("pickup_request_id") @db.Uuid
+  technicianId    String?               @map("technician_id") @db.Uuid
+  problem         String                @db.Text
+  status          RepairStatus          @default(BOOKING_CONFIRMED)
+  checkedInAt     DateTime?             @map("checked_in_at") @db.Timestamptz
+  completedAt     DateTime?             @map("completed_at") @db.Timestamptz
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  workshop        Workshop              @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  customer        User                  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  vehicle         Vehicle               @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  appointment     Appointment?          @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  pickupRequest   PickupRequest?        @relation(fields: [pickupRequestId], references: [id], onDelete: Restrict)
+  technician      Technician?           @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+  history         RepairStatusHistory[]
+
+  @@index([workshopId, status, createdAt])
+  @@index([customerId, createdAt])
+  @@map("repair_jobs")
+}
+
+model RepairStatusHistory {
+  id        String        @id @default(uuid()) @db.Uuid
+  repairId  String        @map("repair_id") @db.Uuid
+  updatedBy String        @map("updated_by") @db.Uuid
+  previous  RepairStatus? @map("previous_status")
+  next      RepairStatus  @map("new_status")
+  note      String?       @db.Text
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  repair    RepairJob     @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  updater   User          @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@index([repairId, createdAt])
+  @@map("repair_status_history")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String    @db.VarChar(64)
+  title     String    @db.VarChar(160)
+  body      String    @db.VarChar(500)
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
