@@ -1,4 +1,9 @@
+import dotenv from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+
+dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../../.env") });
 
 const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),

@@ -1,4 +1,9 @@
-import "dotenv/config";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+const rootEnv = resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env");
+try { process.loadEnvFile(rootEnv); } catch (error) {
+  if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+}
 import { hash } from "bcryptjs";
 import { AppointmentStatus, PickupStatus, PickupType, PrismaClient, RepairStatus, UserRole, VehicleType, WorkshopStatus } from "@prisma/client";
 

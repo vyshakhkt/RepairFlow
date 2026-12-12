@@ -8,15 +8,15 @@ Core customer, workshop, and administrator workflows are implemented, including 
 
 ## Prerequisites
 
-- Node.js 20 or newer
+- Node.js 20.12 or newer
 - pnpm 11 (or the version in `package.json`)
 - Supabase project (PostgreSQL) or PostgreSQL 15 or newer
 
 ## Local setup
 
 1. Install dependencies: `pnpm install`
-2. Copy `.env.example` to `.env`.
-3. For local PostgreSQL, set `DATABASE_URL` and `DIRECT_URL` to its connection string. For Supabase, open **Project → Connect** and copy the Session pooler connection string (port `5432`) into both values for local development. Keep credentials private and URL-encode special characters in passwords.
+2. Copy `.env.example` to a single `.env` in the repository root. The Express API, Prisma CLI, and database seed load environment variables from this root file.
+3. For local PostgreSQL, set `DATABASE_URL` and `DIRECT_URL` to its connection string. For Supabase, open **Project → Connect** and copy the appropriate connection strings into both values. Keep credentials private and URL-encode special characters in passwords.
 4. Start both applications with `pnpm dev`.
 5. Open `http://localhost:5173`. The landing page reports whether the API health endpoint is reachable.
 
@@ -24,7 +24,7 @@ The Vite development server proxies `/health` and `/api` to `http://localhost:40
 
 ### Supabase connection options
 
-Prisma migrations need a direct database connection or Supabase Session pooler connection. If deploying the API to a serverless host, use Supabase's Transaction pooler (port `6543`) for `DATABASE_URL`, append `pgbouncer=true`, and keep `DIRECT_URL` set to the Session pooler or direct connection string (port `5432`) for migrations. Do not use the Transaction pooler for migrations. See [Supabase's Prisma connection guide](https://supabase.com/docs/guides/database/prisma) and [connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+Prisma migrations use `DIRECT_URL`; normal Prisma queries use `DATABASE_URL`. For the planned Render Express API, use Supabase's IPv4 Session pooler (port `5432`) for runtime and migrations unless you enable direct IPv4 connectivity. If deploying the API to a serverless host, use Supabase's Transaction pooler (port `6543`) for `DATABASE_URL`, append `pgbouncer=true`, and keep `DIRECT_URL` on a direct or Session connection for migrations. Do not use the Transaction pooler for migrations. See [Supabase's Prisma connection guide](https://supabase.com/docs/guides/database/prisma) and [connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
 After adding both values to `.env`, initialize a new Supabase database with:
 
