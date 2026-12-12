@@ -9,6 +9,7 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@vitejs/plugin-react": "^5.0.2",
     "axios": "^1.11.0",
     "react": "^19.1.1",
