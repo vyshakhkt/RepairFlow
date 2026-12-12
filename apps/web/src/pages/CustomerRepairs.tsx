@@ -1,0 +1,12 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../lib/api.js";
+
+type Job = { id: string; status: string; problem: string; createdAt: string; workshop: { name: string; phone: string | null }; vehicle: { brand: string; model: string; registrationNumber: string }; history: { previous: string | null; next: string; note: string | null; createdAt: string }[] };
+const label = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+export default function CustomerRepairs() {
+  const [jobs, setJobs] = useState<Job[]>([]); const [error, setError] = useState("");
+  useEffect(() => { api.get<{ jobs: Job[] }>("/repairs/mine").then((r) => setJobs(r.data.jobs)).catch(() => setError("Log in as a customer to view repair updates.")); }, []);
+  return <main className="app-page"><header className="app-header"><Link className="brand" to="/"><span className="brand-mark">R</span> RepairFlow</Link><nav><Link to="/appointments">Appointments</Link><Link to="/notifications">Notifications</Link><Link to="/account">Account</Link></nav></header><section className="page-heading compact"><span className="section-index">SERVICE PROGRESS</span><h1>Track your <em>repairs.</em></h1><p>See the latest workshop updates and the timeline for each vehicle.</p></section>{error&&<div className="alert">{error} <Link to="/login">Log in</Link></div>}{!error&&jobs.length===0&&<div className="empty-card">No repair updates yet. Once a workshop checks in your vehicle, its progress will appear here.</div>}{jobs.map((job)=><article className="repair-track-card" key={job.id}><div className="repair-track-head"><div><span className="section-index">{job.workshop.name}</span><h2>{job.vehicle.brand} {job.vehicle.model}</h2><small>{job.vehicle.registrationNumber} · {job.problem}</small></div><span className={`appt-status status-${job.status.toLowerCase()}`}>{label(job.status)}</span></div>{job.workshop.phone&&<p>Workshop: <a href={`tel:${job.workshop.phone}`}>{job.workshop.phone}</a></p>}<ol className="repair-timeline">{job.history.map((step,index)=><li key={`${job.id}-${step.createdAt}-${index}`} className={index===job.history.length-1?"current":""}><span className="timeline-dot"/><div><b>{label(step.next)}</b><small>{new Date(step.createdAt).toLocaleString()}{step.note?` · ${step.note}`:""}</small></div></li>)}</ol></article>)}</main>;
+}

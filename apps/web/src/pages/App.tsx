@@ -4,11 +4,14 @@ import CustomerAccount from "./CustomerAccount.js";
 import { WorkshopDetails, WorkshopDiscovery } from "./WorkshopDiscovery.js";
 import Booking, { MyAppointments } from "./Booking.js";
 import AuthPage from "./AuthPage.js";
-import { AdminDashboard, OwnerDashboard } from "./Management.js";
+import { AdminDashboard } from "./Management.js";
+import OwnerDashboard from "./OwnerDashboard.js";
 import OwnerTools from "./OwnerTools.js";
 import CustomerPickup from "./CustomerPickup.js";
 import OwnerConfig from "./OwnerConfig.js";
 import AdminUsers from "./AdminUsers.js";
+import CustomerRepairs from "./CustomerRepairs.js";
+import Notifications from "./Notifications.js";
 
 type Health = { status: string; service: string };
 
@@ -28,9 +31,11 @@ export default function App() {
   if (location.pathname === "/account") return <CustomerAccount />;
   if (location.pathname.startsWith("/book/")) return <Booking />;
   if (location.pathname === "/appointments") return <MyAppointments />;
+  if (location.pathname === "/repairs") return <CustomerRepairs />;
+  if (location.pathname === "/notifications") return <Notifications />;
   if (location.pathname === "/pickup") return <CustomerPickup />;
   if (["/login","/register","/register/workshop"].includes(location.pathname)) return <AuthPage />;
-  if (location.pathname === "/owner") return <OwnerDashboard />;
+  if (["/owner", "/owner/appointments"].includes(location.pathname)) return <OwnerDashboard />;
   if (["/owner/services","/owner/hours","/owner/technicians"].includes(location.pathname)) return <OwnerConfig />;
   if (location.pathname.startsWith("/owner/")) return <OwnerTools />;
   if (location.pathname === "/admin") return <AdminDashboard />;

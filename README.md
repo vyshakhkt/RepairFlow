@@ -4,23 +4,37 @@ RepairFlow is a vehicle workshop appointment, pickup coordination and repair que
 
 ## Current status
 
-Phases 1–10 implementation is in place: discovery, customer vehicle management, cookie-session authentication, appointment capacity checks, optional pickup coverage and workflow, repair queue/status history, owner/admin APIs and dashboards, and responsive customer pages. Unit/build checks pass. PostgreSQL is still required to apply migrations, seed demo data, and run live integration workflows; those have not yet been verified here.
+Core customer, workshop, and administrator workflows are implemented, including discovery, booking, rescheduling, pickup, repair tracking, notifications, and workshop verification. Type checks and production builds pass. Database-backed integration workflows still need to be run against your Supabase project before the system can be considered end-to-end verified.
 
 ## Prerequisites
 
 - Node.js 20 or newer
 - pnpm 11 (or the version in `package.json`)
-- PostgreSQL 15 or newer for database phases
+- Supabase project (PostgreSQL) or PostgreSQL 15 or newer
 
 ## Local setup
 
 1. Install dependencies: `pnpm install`
 2. Copy `.env.example` to `.env`.
-3. Set `DATABASE_URL` to a PostgreSQL database. Example: `postgresql://repairflow:repairflow@localhost:5432/repairflow?schema=public`.
+3. For local PostgreSQL, set `DATABASE_URL` and `DIRECT_URL` to its connection string. For Supabase, open **Project → Connect** and copy the Session pooler connection string (port `5432`) into both values for local development. Keep credentials private and URL-encode special characters in passwords.
 4. Start both applications with `pnpm dev`.
 5. Open `http://localhost:5173`. The landing page reports whether the API health endpoint is reachable.
 
 The Vite development server proxies `/health` and `/api` to `http://localhost:4000`. The API health endpoint is also available directly at `http://localhost:4000/health`. Phase 2 health check does not require a database connection.
+
+### Supabase connection options
+
+Prisma migrations need a direct database connection or Supabase Session pooler connection. If deploying the API to a serverless host, use Supabase's Transaction pooler (port `6543`) for `DATABASE_URL`, append `pgbouncer=true`, and keep `DIRECT_URL` set to the Session pooler or direct connection string (port `5432`) for migrations. Do not use the Transaction pooler for migrations. See [Supabase's Prisma connection guide](https://supabase.com/docs/guides/database/prisma) and [connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+
+After adding both values to `.env`, initialize a new Supabase database with:
+
+```sh
+pnpm db:generate
+pnpm db:deploy
+pnpm db:seed
+```
+
+The seed creates fictional demo records and resets the demo passwords. Do not run it against a production database.
 
 ### PostgreSQL with Docker (optional)
 
@@ -45,7 +59,7 @@ This is a local development database using sample credentials. Do not reuse thes
 
 ### Database initialization
 
-After PostgreSQL is running and `.env` contains a valid `DATABASE_URL`, run:
+After PostgreSQL or Supabase is reachable and `.env` contains valid `DATABASE_URL` and `DIRECT_URL` values, run:
 
 ```sh
 pnpm db:generate
